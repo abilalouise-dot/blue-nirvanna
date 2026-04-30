@@ -508,9 +508,13 @@
   footer .socials a { color: var(--gilt); border-bottom: 1px solid transparent; }
   footer .socials a:hover { border-color: var(--gilt); }
 
-  /* ---------- Scroll reveal ---------- */
-  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 1s ease, transform 1s ease; }
-  .reveal.visible { opacity: 1; transform: translateY(0); }
+  /* ---------- Scroll reveal (progressive enhancement) ----------
+     Content is fully visible by default. Only when JavaScript confirms
+     it can run (adds .js to <html>) does the soft fade-in kick in.
+     This guarantees the page always renders, even with JS disabled
+     or blocked by privacy shields. */
+  html.js .reveal { opacity: 0; transform: translateY(24px); transition: opacity 1s ease, transform 1s ease; }
+  html.js .reveal.visible { opacity: 1; transform: translateY(0); }
 
   /* ---------- Wireframe annotation banner ---------- */
   .wf-note {
@@ -811,4 +815,53 @@
   <div class="small">© 2026 Blue Nirvana Cattery · All Rights Reserved</div>
 </footer>
 
-<div class="wf-note">Wireframe Preview</
+<div class="wf-note">Wireframe Preview</div>
+
+<script>
+  // Defensive: content is visible by default in CSS (no .js class on <html>).
+  // The fade-in animation is a progressive enhancement — only enabled if
+  // we successfully add the .js class AND the observer runs.
+  (function () {
+    function showAll() {
+      document.querySelectorAll('.reveal').forEach(function (el) {
+        el.classList.add('visible');
+      });
+    }
+
+    try {
+      // Mark <html> as JS-capable, which enables the fade-in CSS.
+      document.documentElement.classList.add('js');
+
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              e.target.classList.add('visible');
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.05, rootMargin: '0px 0px -40px 0px' });
+
+        document.querySelectorAll('.reveal').forEach(function (el) {
+          io.observe(el);
+          // Mark already-in-viewport elements visible immediately on load.
+          var r = el.getBoundingClientRect();
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            el.classList.add('visible');
+          }
+        });
+      } else {
+        showAll();
+      }
+    } catch (err) {
+      showAll();
+    }
+
+    // Final failsafe: even if everything above somehow fails silently,
+    // every section is forced visible after 1.2 seconds.
+    setTimeout(showAll, 1200);
+  })();
+</script>
+
+</body>
+</html>
